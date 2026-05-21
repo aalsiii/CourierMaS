@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Customer Details{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <h4><i class="fas fa-user me-2"></i>{{ customer.name }}</h4>
+                    <p class="mb-0">Customer ID: {{ customer.customer_id }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4 mb-4">
+            <div class="card shadow h-100">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">Contact Information</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong><i class="fas fa-phone me-2"></i>Phone:</strong> {{ customer.phone }}</p>
+                    <p><strong><i class="fas fa-envelope me-2"></i>Email:</strong> {{ customer.email or 'N/A' }}</p>
+                    <p><strong><i class="fas fa-map-marker me-2"></i>Address:</strong> {{ customer.address or 'N/A' }}</p>
+                    <p><strong><i class="fas fa-tag me-2"></i>Type:</strong> 
+                        <span class="badge bg-{{ 'primary' if customer.customer_type == 'both' else 'info' if customer.customer_type == 'sender' else 'secondary' }}">
+                            {{ customer.customer_type }}
+                        </span>
+                    </p>
+                    <p><strong><i class="fas fa-calendar me-2"></i>Since:</strong> {{ customer.created_date.strftime('%d-%m-%Y') }}</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8 mb-4">
+            <div class="card shadow h-100">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">Shipment Statistics</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-6 mb-3">
+                            <div class="card bg-primary text-white">
+                                <div class="card-body">
+                                    <h3>{{ sent_shipments|length }}</h3>
+                                    <p class="mb-0">Sent Shipments</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <div class="card bg-success text-white">
+                                <div class="card-body">
+                                    <h3>{{ received_shipments|length }}</h3>
+                                    <p class="mb-0">Received Shipments</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">Sent Shipments</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Tracking #</th>
+                                    <th>To</th>
+                                    <th>Destination</th>
+                                    <th>Status</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for s in sent_shipments %}
+                                <tr>
+                                    <td><a href="{{ url_for('shipment_details', shipment_id=s.id) }}">{{ s.tracking_number }}</a></td>
+                                    <td>{{ s.receiver.name }}</td>
+                                    <td>{{ s.destination }}</td>
+                                    <td>
+                                        <span class="badge bg-{{ 'success' if s.status == 'Delivered' else 'info' if s.status == 'In Transit' else 'warning' }}">
+                                            {{ s.status }}
+                                        </span>
+                                    </td>
+                                    <td>{{ s.created_date.strftime('%d-%m-%Y') }}</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="5" class="text-center">No shipments sent</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

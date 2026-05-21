@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid dashboard-bg pb-5">
+    <!-- Header -->
+    <div class="row pt-4 mb-4 align-items-center">
+        <div class="col-md-8">
+            <h3 class="fw-bold text-dark mb-0"><i class="fas fa-home me-2 text-primary"></i>Operations Center</h3>
+            <p class="text-muted mb-0">Welcome back, {{ current_user.name }}! It's {{ now().strftime('%A, %B %d, %Y') }}.</p>
+        </div>
+        <div class="col-md-4 text-md-end mt-3 mt-md-0">
+            <a href="{{ url_for('create_shipment') }}" class="btn btn-primary shadow-sm rounded-pill px-4">
+                <i class="fas fa-plus me-2"></i> New Shipment
+            </a>
+        </div>
+    </div>
+
+    <!-- Stat Cards -->
+    <div class="row mb-4">
+        <div class="col-xl-2 col-md-4 col-sm-6 mb-3">
+            <div class="card stat-card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h6 class="text-muted fw-bold mb-1">Total Shipments</h6>
+                    <div class="d-flex justify-content-between align-items-end">
+                        <h2 class="fw-bold text-primary mb-0 counter" data-target="{{ total_shipments }}">0</h2>
+                        <div class="icon-circle bg-primary-light text-primary fs-5"><i class="fas fa-box"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-2 col-md-4 col-sm-6 mb-3">
+            <div class="card stat-card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h6 class="text-muted fw-bold mb-1">Pending</h6>
+                    <div class="d-flex justify-content-between align-items-end">
+                        <h2 class="fw-bold text-warning mb-0 counter" data-target="{{ pending_shipments }}">0</h2>
+                        <div class="icon-circle bg-warning-light text-warning fs-5"><i class="fas fa-clock"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-2 col-md-4 col-sm-6 mb-3">
+            <div class="card stat-card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h6 class="text-muted fw-bold mb-1">In Transit</h6>
+                    <div class="d-flex justify-content-between align-items-end">
+                        <h2 class="fw-bold text-info mb-0 counter" data-target="{{ in_transit }}">0</h2>
+                        <div class="icon-circle bg-info-light text-info fs-5"><i class="fas fa-truck"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-2 col-md-4 col-sm-6 mb-3">
+            <div class="card stat-card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h6 class="text-muted fw-bold mb-1">Delivered</h6>
+                    <div class="d-flex justify-content-between align-items-end">
+                        <h2 class="fw-bold text-success mb-0 counter" data-target="{{ delivered }}">0</h2>
+                        <div class="icon-circle bg-success-light text-success fs-5"><i class="fas fa-check-circle"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-2 col-md-4 col-sm-6 mb-3">
+            <div class="card stat-card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h6 class="text-muted fw-bold mb-1">Customers</h6>
+                    <div class="d-flex justify-content-between align-items-end">
+                        <h2 class="fw-bold text-secondary mb-0 counter" data-target="{{ total_customers }}">0</h2>
+                        <div class="icon-circle bg-secondary-light text-secondary fs-5"><i class="fas fa-users"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-2 col-md-4 col-sm-6 mb-3">
+            <div class="card stat-card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h6 class="text-muted fw-bold mb-1">Revenue</h6>
+                    <div class="d-flex justify-content-between align-items-end">
+                        <h2 class="fw-bold text-success mb-0">₹<span class="counter" data-target="{{ total_revenue }}">0</span></h2>
+                        <div class="icon-circle bg-success-light text-success fs-5"><i class="fas fa-indian-rupee-sign"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="row">
+        <!-- Main Column -->
+        <div class="col-xl-8 col-lg-7 mb-4">
+            <!-- Weekly Performance Chart Card -->
+            <div class="card shadow-sm border-0 mb-4 dashboard-card">
+                <div class="card-header bg-white border-0 pt-4 pb-0 d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0">Weekly Performance</h5>
+                    <span class="badge bg-primary bg-opacity-10 text-primary">Last 7 Days</span>
+                </div>
+                <div class="card-body">
+                    <div style="height: 320px; width: 100%;">
+                        <canvas id="performanceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Shipments Table -->
+            <div class="card shadow-sm border-0 dashboard-card">
+                <div class="card-header bg-white border-0 pt-4 pb-0 d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0">Recent Shipments</h5>
+                    <a href="{{ url_for('shipments') }}" class="btn btn-sm btn-outline-primary rounded-pill px-3">View All</a>
+                </div>
+                <div class="card-body table-responsive pt-0">
+                    <table class="table table-hover align-middle">
+                        <thead class="text-muted">
+                            <tr>
+                                <th>Tracking #</th>
+                                <th>Route</th>
+                                <th>Status</th>
+                                <th>Date</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for s in recent_shipments %}
+                            <tr class="modern-row">
+                                <td><strong class="text-dark">{{ s.tracking_number }}</strong></td>
+                                <td>{{ s.origin }} &rarr; {{ s.destination }}</td>
+                                <td>
+                                    {% if s.status == 'Delivered' %}<span class="badge bg-success bg-opacity-25 text-success px-2 py-1 rounded-pill"><i class="fas fa-check me-1"></i>Delivered</span>
+                                    {% elif s.status == 'In Transit' %}<span class="badge bg-info bg-opacity-25 text-info px-2 py-1 rounded-pill"><i class="fas fa-truck me-1"></i>In Transit</span>
+                                    {% elif s.status == 'Pending' %}<span class="badge bg-warning bg-opacity-25 text-warning px-2 py-1 rounded-pill"><i class="fas fa-clock me-1"></i>Pending</span>
+                                    {% elif s.status == 'Out for Delivery' %}<span class="badge bg-primary bg-opacity-25 text-primary px-2 py-1 rounded-pill pulse-dot"><i class="fas fa-shipping-fast me-1"></i>Out for Delivery</span>
+                                    {% else %}<span class="badge bg-secondary">{{ s.status }}</span>{% endif %}
+                                </td>
+                                <td class="text-muted"><small>{{ s.created_date.strftime('%d %b %Y') }}</small></td>
+                                <td>
+                                    <a href="{{ url_for('shipment_details', shipment_id=s.id) }}" class="btn btn-sm btn-light text-primary rounded-circle">
+                                        <i class="fas fa-chevron-right"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="5" class="text-center text-muted py-4">No recent shipments</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Side Column -->
+        <div class="col-xl-4 col-lg-5 mb-4">
+            <!-- Quick Actions Grid -->
+            <div class="card shadow-sm border-0 mb-4 dashboard-card">
+                <div class="card-header bg-white border-0 pt-4 pb-0">
+                    <h5 class="fw-bold mb-3">Quick Actions</h5>
+                </div>
+                <div class="card-body pt-0">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <a href="{{ url_for('track') }}" class="text-decoration-none">
+                                <div class="action-box text-center p-3 rounded bg-primary-light text-primary transition-all">
+                                    <i class="fas fa-search fa-2x mb-2"></i>
+                                    <h6 class="mb-0 fw-bold">Track</h6>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="col-6">
+                            <a href="{{ url_for('scanner') }}" class="text-decoration-none">
+                                <div class="action-box text-center p-3 rounded bg-success-light text-success transition-all">
+                                    <i class="fas fa-qrcode fa-2x mb-2"></i>
+                                    <h6 class="mb-0 fw-bold">Scan</h6>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="col-6">
+                            <a href="{{ url_for('route_optimizer') }}" class="text-decoration-none">
+                                <div class="action-box text-center p-3 rounded bg-info-light text-info transition-all">
+                                    <i class="fas fa-route fa-2x mb-2"></i>
+                                    <h6 class="mb-0 fw-bold">Route</h6>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="col-6">
+                            <a href="{{ url_for('reports') }}" class="text-decoration-none">
+                                <div class="action-box text-center p-3 rounded bg-warning-light text-warning transition-all">
+                                    <i class="fas fa-chart-line fa-2x mb-2"></i>
+                                    <h6 class="mb-0 fw-bold">Reports</h6>
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Quick Track Tool -->
+            <div class="card shadow-sm border-0 dashboard-card">
+                <div class="card-header bg-white border-0 pt-4 pb-0">
+                    <h5 class="fw-bold mb-0">Fast Track</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-3">Enter a tracking number to locate a package instantly.</p>
+                    <form action="{{ url_for('track') }}" method="POST">
+                        <div class="input-group shadow-sm rounded-pill overflow-hidden">
+                            <input type="text" name="tracking_number" class="form-control border-0 px-4 bg-light" 
+                                   placeholder="e.g. COU..." required style="box-shadow: none;">
+                            <button class="btn btn-primary px-4" type="submit">
+                                <i class="fas fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .dashboard-bg { background-color: #f4f6f9; }
+    .stat-card { transition: transform 0.2s, box-shadow 0.2s; border-radius: 12px; }
+    .stat-card:hover { transform: translateY(-5px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.08)!important; }
+    .dashboard-card { border-radius: 12px; }
+    
+    .icon-circle { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+    .bg-primary-light { background-color: rgba(13, 110, 253, 0.1); }
+    .bg-success-light { background-color: rgba(25, 135, 84, 0.1); }
+    .bg-info-light { background-color: rgba(13, 202, 240, 0.1); }
+    .bg-warning-light { background-color: rgba(255, 193, 7, 0.1); }
+    .bg-secondary-light { background-color: rgba(108, 117, 125, 0.1); }
+    
+    .action-box.transition-all { transition: all 0.2s ease; }
+    .action-box:hover { transform: scale(1.05); filter: brightness(0.95); }
+    
+    .modern-row { transition: background-color 0.2s; }
+    .modern-row:hover { background-color: rgba(13, 110, 253, 0.02) !important; }
+    
+    .pulse-dot { animation: pulse 2s infinite; font-weight: normal; font-size: 0.75rem; }
+    @keyframes pulse {
+        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7); }
+        70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(220, 53, 69, 0); }
+        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); }
+    }
+</style>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    
+    // --- 1. Number Counter Animation ---
+    const counters = document.querySelectorAll('.counter');
+    const speed = 200; // lower = faster
+
+    counters.forEach(counter => {
+        const updateCount = () => {
+            const target = +counter.getAttribute('data-target');
+            const count = +counter.innerText.replace(/,/g, '');
+            const inc = target / speed;
+
+            if (count < target) {
+                counter.innerText = Math.ceil(count + inc).toLocaleString('en-IN');
+                setTimeout(updateCount, 10);
+            } else {
+                counter.innerText = target.toLocaleString('en-IN');
+            }
+        };
+        updateCount();
+    });
+
+    // --- 2. Weekly Performance Chart ---
+    fetch('/api/dashboard/performance')
+        .then(response => response.json())
+        .then(data => {
+            const ctx = document.getElementById('performanceChart').getContext('2d');
+            
+            // Create Gradient for Volume
+            let volumeGradient = ctx.createLinearGradient(0, 0, 0, 320);
+            volumeGradient.addColorStop(0, 'rgba(13, 110, 253, 0.4)');
+            volumeGradient.addColorStop(1, 'rgba(13, 110, 253, 0.0)');
+
+            // Create Gradient for Revenue
+            let revenueGradient = ctx.createLinearGradient(0, 0, 0, 320);
+            revenueGradient.addColorStop(0, 'rgba(25, 135, 84, 0.4)');
+            revenueGradient.addColorStop(1, 'rgba(25, 135, 84, 0.0)');
+
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.labels,
+                    datasets: [
+                        {
+                            label: 'Volume (Shipments)',
+                            data: data.volume,
+                            borderColor: '#0d6efd',
+                            backgroundColor: volumeGradient,
+                            borderWidth: 3,
+                            pointBackgroundColor: '#fff',
+                            pointBorderColor: '#0d6efd',
+                            pointRadius: 4,
+                            fill: true,
+                            tension: 0.4,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Revenue (₹)',
+                            data: data.revenue,
+                            borderColor: '#198754',
+                            backgroundColor: revenueGradient,
+                            borderWidth: 3,
+                            pointBackgroundColor: '#fff',
+                            pointBorderColor: '#198754',
+                            pointRadius: 4,
+                            fill: true,
+                            tension: 0.4,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: { position: 'top', align: 'end' }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false }
+                        },
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: { display: true, text: 'Volume' },
+                            grid: { borderDash: [5, 5], color: '#e9ecef' },
+                            beginAtZero: true
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: { display: true, text: 'Revenue (₹)' },
+                            grid: { drawOnChartArea: false },
+                            beginAtZero: true,
+                            ticks: { callback: v => '₹' + (v/1000) + 'k' }
+                        }
+                    }
+                }
+            });
+        });
+});
+</script>
+{% endblock %}

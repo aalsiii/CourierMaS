@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+
+{% block title %}Create New Shipment{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-md-10">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="fas fa-plus-circle me-2"></i>Create New Shipment</h4>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('create_shipment') }}" id="shipmentForm">
+                        <!-- Sender Information -->
+                        <div class="card mb-3">
+                            <div class="card-header bg-info text-white">
+                                <h5 class="mb-0"><i class="fas fa-user me-2"></i>Sender Information</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Full Name *</label>
+                                        <input type="text" name="sender_name" class="form-control" required>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Phone Number *</label>
+                                        <input type="tel" name="sender_phone" class="form-control" required>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Email</label>
+                                        <input type="email" name="sender_email" class="form-control">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Address *</label>
+                                        <input type="text" name="sender_address" class="form-control" required>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Receiver Information -->
+                        <div class="card mb-3">
+                            <div class="card-header bg-info text-white">
+                                <h5 class="mb-0"><i class="fas fa-user me-2"></i>Receiver Information</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Full Name *</label>
+                                        <input type="text" name="receiver_name" class="form-control" required>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Phone Number *</label>
+                                        <input type="tel" name="receiver_phone" class="form-control" required>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Email</label>
+                                        <input type="email" name="receiver_email" class="form-control">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Address *</label>
+                                        <input type="text" name="receiver_address" class="form-control" required>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Shipment Details -->
+                        <div class="card mb-3">
+                            <div class="card-header bg-info text-white">
+                                <h5 class="mb-0"><i class="fas fa-box me-2"></i>Shipment Details</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-4 mb-3">
+                                        <label class="form-label">Origin *</label>
+                                        <input type="text" name="origin" class="form-control" required>
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        <label class="form-label">Destination *</label>
+                                        <input type="text" name="destination" class="form-control" required>
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        <label class="form-label">Weight (kg) *</label>
+                                        <input type="number" name="weight" class="form-control" step="0.1" min="0.1" required>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Service Type *</label>
+                                        <select name="service_type" class="form-select" required>
+                                            <option value="Standard">Standard (5 days)</option>
+                                            <option value="Express">Express (3 days)</option>
+                                            <option value="Overnight">Overnight (1 day)</option>
+                                            <option value="International">International (10 days)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Package Description</label>
+                                        <textarea name="description" class="form-control" rows="2"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Additional Options -->
+                        <div class="card mb-3">
+                            <div class="card-header bg-info text-white">
+                                <h5 class="mb-0"><i class="fas fa-cog me-2"></i>Additional Options</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <div class="form-check">
+                                            <input type="checkbox" name="signature" class="form-check-input" id="signature">
+                                            <label class="form-check-label" for="signature">
+                                                Signature Required (+₹166)
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Insurance Value (₹)</label>
+                                        <input type="number" name="insurance" class="form-control" step="0.01" min="0" value="0">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Payment Information -->
+                        <div class="card mb-3">
+                            <div class="card-header bg-info text-white">
+                                <h5 class="mb-0"><i class="fas fa-credit-card me-2"></i>Payment Information</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Payment Method *</label>
+                                        <select name="payment_method" class="form-select" required>
+                                            <option value="Cash">Cash</option>
+                                            <option value="Card">Credit/Debit Card</option>
+                                            <option value="Online">Online Transfer</option>
+                                            <option value="COD">Cash on Delivery</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Total Amount</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">₹</span>
+                                            <input type="text" class="form-control" id="totalAmount" readonly>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Form Actions -->
+                        <div class="text-end mt-4">
+                            <a href="{{ url_for('dashboard') }}" class="btn btn-secondary me-2">
+                                <i class="fas fa-times me-2"></i>Cancel
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-truck me-2"></i>Create Shipment
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Calculate total amount dynamically
+document.querySelector('input[name="weight"]').addEventListener('input', calculateTotal);
+document.querySelector('select[name="service_type"]').addEventListener('change', calculateTotal);
+document.querySelector('input[name="insurance"]').addEventListener('input', calculateTotal);
+document.getElementById('signature').addEventListener('change', calculateTotal);
+
+function calculateTotal() {
+    const weight = parseFloat(document.querySelector('input[name="weight"]').value) || 0;
+    const service = document.querySelector('select[name="service_type"]').value;
+    const insurance = parseFloat(document.querySelector('input[name="insurance"]').value) || 0;
+    const signature = document.getElementById('signature').checked;
+    
+    // Base rates in USD (will be converted to INR in display)
+    const baseRate = 5.0;
+    const weightRate = weight * 2.0;
+    
+    let multiplier = 1.0;
+    if (service === 'Express') multiplier = 1.5;
+    else if (service === 'Overnight') multiplier = 2.0;
+    else if (service === 'International') multiplier = 3.0;
+    
+    let shippingCostUSD = (baseRate + weightRate) * multiplier;
+    let totalUSD = shippingCostUSD + insurance;
+    
+    if (signature) totalUSD += 2.0;
+    
+    // Convert to INR (approximate)
+    const totalINR = totalUSD * 83;
+    
+    document.getElementById('totalAmount').value = totalINR.toFixed(2);
+}
+
+// Form validation
+document.getElementById('shipmentForm').addEventListener('submit', function(e) {
+    const weight = parseFloat(document.querySelector('input[name="weight"]').value);
+    if (weight < 0.1) {
+        e.preventDefault();
+        alert('Weight must be at least 0.1 kg');
+    }
+});
+
+// Auto-format phone numbers
+document.querySelectorAll('input[type="tel"]').forEach(input => {
+    input.addEventListener('input', function(e) {
+        let value = e.target.value.replace(/\D/g, '');
+        if (value.length > 10) value = value.slice(0, 10);
+        if (value.length >= 6) {
+            value = value.slice(0, 5) + '-' + value.slice(5);
+        }
+        e.target.value = value;
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+
+{% block title %}Track Shipment{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="fas fa-search me-2"></i>Track Your Shipment</h4>
+                </div>
+                <div class="card-body">
+                    <!-- Tracking Form -->
+                    <form method="POST" action="{{ url_for('track') }}" class="mb-4">
+                        <div class="input-group input-group-lg">
+                            <input type="text" name="tracking_number" class="form-control" 
+                                   placeholder="Enter tracking number (e.g., COU2402181234)" 
+                                   value="{{ request.form.get('tracking_number', '') }}" required>
+                            <button class="btn btn-primary" type="submit">
+                                <i class="fas fa-search me-2"></i>Track
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Shipment Details (if found) -->
+                    {% if shipment %}
+                    <div class="alert alert-success">
+                        <i class="fas fa-check-circle me-2"></i>Shipment Found! Tracking #: <strong>{{ shipment.tracking_number }}</strong>
+                    </div>
+                    
+                    <div class="card mb-3">
+                        <div class="card-header bg-info text-white">
+                            <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Shipment Details</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <table class="table table-borderless">
+                                        <tr>
+                                            <th><i class="fas fa-tag me-2"></i>Status:</th>
+                                            <td>
+                                                {% if shipment.status == 'Delivered' %}
+                                                    <span class="badge bg-success">Delivered</span>
+                                                {% elif shipment.status == 'In Transit' %}
+                                                    <span class="badge bg-info">In Transit</span>
+                                                {% elif shipment.status == 'Pending' %}
+                                                    <span class="badge bg-warning">Pending</span>
+                                                {% elif shipment.status == 'Out for Delivery' %}
+                                                    <span class="badge bg-primary">Out for Delivery</span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary">{{ shipment.status }}</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th><i class="fas fa-map-marker-alt me-2"></i>From:</th>
+                                            <td>{{ shipment.origin }}</td>
+                                        </tr>
+                                        <tr>
+                                            <th><i class="fas fa-flag-checkered me-2"></i>To:</th>
+                                            <td>{{ shipment.destination }}</td>
+                                        </tr>
+                                    </table>
+                                </div>
+                                <div class="col-md-6">
+                                    <table class="table table-borderless">
+                                        <tr>
+                                            <th><i class="fas fa-weight me-2"></i>Weight:</th>
+                                            <td>{{ shipment.weight }} kg</td>
+                                        </tr>
+                                        <tr>
+                                            <th><i class="fas fa-calendar me-2"></i>Service:</th>
+                                            <td>{{ shipment.service_type }}</td>
+                                        </tr>
+                                        <tr>
+                                            <th><i class="fas fa-calendar-check me-2"></i>Est. Delivery:</th>
+                                            <td>{{ shipment.estimated_delivery.strftime('%d-%m-%Y') }}</td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Map Visualization -->
+                    <div class="card mb-3">
+                        <div class="card-header bg-dark text-white">
+                            <h5 class="mb-0"><i class="fas fa-map-marked-alt me-2"></i>Live Map</h5>
+                        </div>
+                        <div class="card-body p-0">
+                            {% set current_loc = (shipment.status_history|last).location if shipment.status_history else shipment.origin %}
+                            <div id="tracking-map" style="height: 350px; width: 100%;"
+                                 data-origin="{{ shipment.origin }}"
+                                 data-dest="{{ shipment.destination }}"
+                                 data-status="{{ shipment.status }}"
+                                 data-loc="{{ current_loc }}"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tracking History -->
+                    <div class="card">
+                        <div class="card-header bg-secondary text-white">
+                            <h5 class="mb-0"><i class="fas fa-history me-2"></i>Tracking History</h5>
+                        </div>
+                        <div class="card-body">
+                            {% for event in shipment.status_history|reverse %}
+                            <div class="timeline-item mb-3 pb-3 border-bottom">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <h6 class="mb-1">
+                                        {% set b_color = 'success' if event.status == 'Delivered' else 'info' if event.status == 'In Transit' else 'warning' if event.status == 'Pending' else 'primary' if event.status == 'Out for Delivery' else 'secondary' %}
+                                        <span class="badge bg-{{ b_color }} me-2">
+                                            {{ event.status }}
+                                        </span>
+                                    </h6>
+                                    <small class="text-muted">{{ event.timestamp }}</small>
+                                </div>
+                                <p class="mb-1"><i class="fas fa-map-marker-alt me-2 text-muted"></i>{{ event.location }}</p>
+                                {% if event.notes %}
+                                <p class="mb-0 text-muted"><i class="fas fa-comment me-2"></i>{{ event.notes }}</p>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.timeline-item:last-child {
+    border-bottom: none !important;
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const mapEl = document.getElementById('tracking-map');
+    if (!mapEl || !mapEl.dataset.origin) return;
+
+    const map = L.map('tracking-map').setView([20.5937, 78.9629], 5);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+    }).addTo(map);
+
+    const origin = mapEl.dataset.origin;
+    const dest = mapEl.dataset.dest;
+    const currentLoc = mapEl.dataset.loc;
+    const currentStatus = mapEl.dataset.status;
+
+    async function geocode(city) {
+        try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(city)}`);
+            const data = await res.json();
+            if(data && data.length > 0) return L.latLng(parseFloat(data[0].lat), parseFloat(data[0].lon));
+        } catch(e) {
+            console.error("Geocoding failed for " + city);
+        }
+        return null;
+    }
+
+    async function plotMap() {
+        const oCoords = await geocode(origin);
+        const dCoords = await geocode(dest);
+        const cCoords = await geocode(currentLoc);
+
+        if(oCoords && dCoords) {
+            // Add custom icons for Origin and Destination
+            const originIcon = L.divIcon({
+                html: '<div style="background-color: #0d6efd; width: 16px; height: 16px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 5px rgba(0,0,0,0.5);"></div>',
+                className: '',
+                iconSize: [16, 16],
+                iconAnchor: [8, 8]
+            });
+            
+            const destIcon = L.divIcon({
+                html: '<div style="background-color: #198754; width: 16px; height: 16px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 5px rgba(0,0,0,0.5);"></div>',
+                className: '',
+                iconSize: [16, 16],
+                iconAnchor: [8, 8]
+            });
+
+            L.marker(oCoords, {icon: originIcon}).addTo(map).bindPopup("<b>Origin:</b> " + origin);
+            L.marker(dCoords, {icon: destIcon}).addTo(map).bindPopup("<b>Destination:</b> " + dest);
+
+            // Use Leaflet Routing Machine to draw the actual road path
+            L.Routing.control({
+                waypoints: [oCoords, dCoords],
+                router: L.Routing.osrmv1({
+                    serviceUrl: 'https://router.project-osrm.org/route/v1'
+                }),
+                lineOptions: {
+                    styles: [{color: '#0d6efd', opacity: 0.7, weight: 4, dashArray: '10, 10'}]
+                },
+                createMarker: function() { return null; }, // Hide default markers
+                show: false, // Hide the turn-by-turn instruction panel
+                fitSelectedRoutes: true
+            }).addTo(map);
+        }
+        
+        if(cCoords) {
+            // Add a truck icon for current location
+            const truckIcon = L.divIcon({
+                html: '<div style="font-size: 24px; color: #ffc107; text-shadow: 2px 2px 4px rgba(0,0,0,0.5);"><i class="fas fa-truck"></i></div>',
+                className: '',
+                iconSize: [24, 24],
+                iconAnchor: [12, 12],
+                popupAnchor: [0, -12]
+            });
+            
+            setTimeout(() => {
+                L.marker(cCoords, {icon: truckIcon}).addTo(map)
+                    .bindPopup("<div class='text-center'><b>Status: " + currentStatus + "</b><br><small class='text-muted'>" + currentLoc + "</small></div>").openPopup();
+                
+                // If it's not at destination, pan slightly to show it better
+                if (currentStatus !== 'Delivered') {
+                    map.panTo(cCoords);
+                }
+            }, 1000); // Small delay to let route render first
+        }
+    }
+    
+    plotMap();
+});
+</script>
+{% endblock %}

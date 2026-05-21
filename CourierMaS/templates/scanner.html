@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}QR Scanner{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-qrcode me-2"></i>Scan Package</h5>
+                </div>
+                <div class="card-body text-center">
+                    <p class="text-muted mb-4">Point your camera at the QR code on the shipping label to instantly open the shipment details.</p>
+                    
+                    <div id="reader" style="width: 100%; max-width: 500px; margin: 0 auto;"></div>
+                    
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        function onScanSuccess(decodedText, decodedResult) {
+            // Stop scanning and show success message
+            html5QrcodeScanner.clear();
+            document.getElementById('reader').innerHTML = `
+                <div class="alert alert-success mt-3">
+                    <i class="fas fa-check-circle fs-3 mb-2"></i><br>
+                    <strong>QR Code Found!</strong><br>
+                    Redirecting to shipment details...
+                </div>
+            `;
+            
+            // Redirect to process scan route
+            window.location.href = "/process_scan/" + encodeURIComponent(decodedText);
+        }
+
+        function onScanFailure(error) {
+            // handle scan failure, usually better to ignore and keep scanning
+            // console.warn(`Code scan error = ${error}`);
+        }
+
+        let html5QrcodeScanner = new Html5QrcodeScanner(
+            "reader",
+            { fps: 10, qrbox: {width: 250, height: 250} },
+            /* verbose= */ false);
+        
+        html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+    });
+</script>
+{% endblock %}

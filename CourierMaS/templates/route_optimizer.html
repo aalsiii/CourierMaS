@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+
+{% block title %}AI Route Optimizer{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar for Selection -->
+        <div class="col-md-4 mb-4">
+            <div class="card shadow h-100">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-route me-2"></i>Route Optimizer</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small">Select pending shipments and calculate the most efficient driving route.</p>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Starting Location (Warehouse)</label>
+                        <input type="text" id="start-location" class="form-control" value="Bangalore" placeholder="Enter city or address">
+                    </div>
+
+                    <h6 class="fw-bold mt-4 mb-3 border-bottom pb-2">Select Deliveries</h6>
+                    
+                    <div id="shipment-list" style="max-height: 400px; overflow-y: auto; overflow-x: hidden;">
+                        {% for shipment in shipments %}
+                        <div class="form-check border p-2 mb-2 rounded shipment-item" data-id="{{ shipment.id }}" data-dest="{{ shipment.destination }}" data-track="{{ shipment.tracking_number }}">
+                            <input class="form-check-input ms-1 mt-2 shipment-checkbox" type="checkbox" value="{{ shipment.id }}" id="ship_{{ shipment.id }}">
+                            <label class="form-check-label ms-2 d-block" for="ship_{{ shipment.id }}">
+                                <strong>{{ shipment.destination }}</strong><br>
+                                <small class="text-muted">#{{ shipment.tracking_number }} • {{ shipment.weight }}kg</small>
+                            </label>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">No pending shipments to route.</div>
+                        {% endfor %}
+                    </div>
+
+                    <button id="btn-optimize" class="btn btn-success w-100 mt-4 py-2 fw-bold" onclick="optimizeRoute()">
+                        <i class="fas fa-magic me-2"></i>Calculate Optimal Route
+                    </button>
+                    
+                    <div id="loading-spinner" class="text-center mt-3 d-none">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="mt-2 text-muted small">AI calculating best route...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map Area -->
+        <div class="col-md-8 mb-4">
+            <div class="card shadow h-100">
+                <div class="card-body p-0 position-relative">
+                    <div id="route-map" style="height: 650px; width: 100%; border-radius: 5px;"></div>
+                    
+                    <!-- Overlay for results -->
+                    <div id="route-results" class="position-absolute top-0 end-0 m-3 p-3 bg-white shadow rounded d-none" style="z-index: 1000; width: 300px; max-height: 90%; overflow-y: auto;">
+                        <h6 class="fw-bold text-success border-bottom pb-2 mb-3"><i class="fas fa-check-circle me-1"></i> Optimized Delivery Order</h6>
+                        <div id="optimized-list"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+    /* Custom numbered marker style */
+    .stop-marker {
+        background-color: #dc3545;
+        color: white;
+        border-radius: 50%;
+        width: 30px;
+        height: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        border: 2px solid white;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+    }
+    .start-marker {
+        background-color: #198754;
+    }
+</style>
+
+<script>
+    let map;
+    let routeLayer;
+    let markersLayer;
+
+    document.addEventListener("DOMContentLoaded", function() {
+        map = L.map('route-map').setView([20.5937, 78.9629], 5);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+        
+        routeLayer = L.layerGroup().addTo(map);
+        markersLayer = L.layerGroup().addTo(map);
+    });
+
+    async function geocode(address) {
+        try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}`);
+            const data = await res.json();
+            if(data && data.length > 0) return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon), name: address };
+        } catch(e) {
+            console.error("Geocoding failed for " + address);
+        }
+        return null;
+    }
+
+    async function optimizeRoute() {
+        const startLoc = document.getElementById('start-location').value;
+        const checkboxes = document.querySelectorAll('.shipment-checkbox:checked');
+        
+        if (!startLoc) { alert("Please enter a starting location."); return; }
+        if (checkboxes.length === 0) { alert("Please select at least one shipment to route."); return; }
+        
+        document.getElementById('btn-optimize').disabled = true;
+        document.getElementById('loading-spinner').classList.remove('d-none');
+        document.getElementById('route-results').classList.add('d-none');
+        
+        routeLayer.clearLayers();
+        markersLayer.clearLayers();
+
+        try {
+            // 1. Geocode Start Location
+            const startCoord = await geocode(startLoc);
+            if(!startCoord) throw new Error("Could not find coordinates for starting location.");
+
+            // 2. Geocode Selected Destinations
+            let points = [startCoord];
+            let shipmentsData = [];
+            
+            for (let cb of checkboxes) {
+                const parent = cb.closest('.shipment-item');
+                const dest = parent.dataset.dest;
+                const track = parent.dataset.track;
+                const coord = await geocode(dest);
+                
+                if (coord) {
+                    points.push(coord);
+                    shipmentsData.push({ dest, track, coord });
+                }
+            }
+
+            if (points.length < 2) throw new Error("Not enough valid addresses to route.");
+
+            // 3. Format string for OSRM: lng,lat;lng,lat...
+            const coordsString = points.map(p => `${p.lng},${p.lat}`).join(';');
+            
+            // 4. Call OSRM Trip API (TSP Solver)
+            // source=first forces it to start at our warehouse. roundtrip=false means we don't need to return.
+            const osrmUrl = `https://router.project-osrm.org/trip/v1/driving/${coordsString}?source=first&roundtrip=false&geometries=geojson`;
+            
+            const response = await fetch(osrmUrl);
+            const data = await response.json();
+            
+            if (data.code !== 'Ok') throw new Error("Routing calculation failed.");
+
+            // 5. Draw the Route Polyline
+            const routeGeoJSON = data.trips[0].geometry;
+            const polyline = L.geoJSON(routeGeoJSON, {
+                style: { color: '#0d6efd', weight: 5, opacity: 0.8 }
+            }).addTo(routeLayer);
+            
+            map.fitBounds(polyline.getBounds(), { padding: [50, 50] });
+
+            // 6. Map waypoints back to our data to find the optimal order
+            const waypoints = data.waypoints.sort((a, b) => a.waypoint_index - b.waypoint_index);
+            
+            const resultsHtml = [];
+            
+            waypoints.forEach((wp) => {
+                const originalIndex = points.findIndex(p => Math.abs(p.lng - wp.location[0]) < 0.001 && Math.abs(p.lat - wp.location[1]) < 0.001);
+                if (originalIndex === -1) return;
+                
+                const isStart = wp.waypoint_index === 0;
+                const stopNum = wp.waypoint_index;
+                const pointData = points[originalIndex];
+                
+                // Add Marker
+                const iconHtml = `<div class="stop-marker ${isStart ? 'start-marker' : ''}">${isStart ? '<i class="fas fa-warehouse"></i>' : stopNum}</div>`;
+                const customIcon = L.divIcon({ html: iconHtml, className: '', iconSize: [30, 30], iconAnchor: [15, 15] });
+                
+                L.marker([pointData.lat, pointData.lng], {icon: customIcon}).addTo(markersLayer)
+                    .bindPopup(`<b>${isStart ? 'START' : 'Stop ' + stopNum}</b><br>${pointData.name}`);
+                
+                // Add to Results List
+                if (isStart) {
+                    resultsHtml.push(`
+                        <div class="d-flex align-items-center mb-3">
+                            <span class="badge bg-success me-2 p-2"><i class="fas fa-warehouse"></i></span>
+                            <div><small class="text-muted d-block">START</small><strong>${pointData.name}</strong></div>
+                        </div>
+                    `);
+                } else {
+                    const sd = shipmentsData.find(s => s.dest === pointData.name);
+                    resultsHtml.push(`
+                        <div class="d-flex align-items-center mb-3 border-start border-3 border-danger ps-2 ms-2">
+                            <span class="badge bg-danger me-2 p-2">${stopNum}</span>
+                            <div>
+                                <small class="text-muted d-block">Drop-off: #${sd ? sd.track : 'Unknown'}</small>
+                                <strong>${pointData.name}</strong>
+                            </div>
+                        </div>
+                    `);
+                }
+            });
+
+            // Update UI
+            document.getElementById('optimized-list').innerHTML = resultsHtml.join('');
+            document.getElementById('route-results').classList.remove('d-none');
+
+        } catch (error) {
+            alert(error.message);
+            console.error(error);
+        } finally {
+            document.getElementById('btn-optimize').disabled = false;
+            document.getElementById('loading-spinner').classList.add('d-none');
+        }
+    }
+</script>
+{% endblock %}
